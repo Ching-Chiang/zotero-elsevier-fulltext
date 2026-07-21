@@ -1,0 +1,15 @@
+html|input {
+  box-sizing: border-box;
+  margin: 4px 0 10px;
+  min-height: 30px;
+  width: min(100%, 560px);
+}
+
+groupbox {
+  margin-bottom: 12px;
+}
+
+#elsevier-fulltext-credential-status,
+#elsevier-fulltext-test-status {
+  margin: 6px 8px;
+}

@@ -1,0 +1,71 @@
+<linkset>
+  <html:link
+    xmlns:html="http://www.w3.org/1999/xhtml"
+    rel="stylesheet"
+    href="chrome://elsevier-fulltext/content/preferences.css"
+  />
+</linkset>
+
+<vbox onload="Zotero.ElsevierFullText.onPrefsLoad(window);">
+  <groupbox>
+    <label><html:h2>Elsevier API 凭据</html:h2></label>
+
+    <html:label for="elsevier-fulltext-api-key">API Key</html:label>
+    <html:input
+      id="elsevier-fulltext-api-key"
+      type="password"
+      preference="extensions.zotero-elsevier-fulltext.apiKey"
+      placeholder="输入 Elsevier Developer Portal API Key"
+    />
+
+    <html:label for="elsevier-fulltext-inst-token">Institutional Token（可选）</html:label>
+    <html:input
+      id="elsevier-fulltext-inst-token"
+      type="password"
+      preference="extensions.zotero-elsevier-fulltext.instToken"
+      placeholder="校外 API 访问需要时填写"
+    />
+
+    <description id="elsevier-fulltext-credential-status"></description>
+    <hbox align="center">
+      <button id="elsevier-fulltext-test-button" label="测试 API Key" />
+      <description id="elsevier-fulltext-test-status"></description>
+    </hbox>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>下载行为</html:h2></label>
+    <checkbox
+      id="elsevier-fulltext-skip-existing"
+      native="true"
+      preference="extensions.zotero-elsevier-fulltext.skipExistingPDF"
+      label="条目已有 PDF 时跳过"
+    />
+    <html:label for="elsevier-fulltext-max-batch-size">单次最大下载数量（1–100）</html:label>
+    <html:input
+      id="elsevier-fulltext-max-batch-size"
+      type="number"
+      min="1"
+      max="100"
+      step="1"
+      preference="extensions.zotero-elsevier-fulltext.maxBatchSize"
+    />
+    <description>
+      在文献条目上点击右键，选择“通过 Elsevier API 获取全文”。插件会按照设置的数量上限顺序下载。
+    </description>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>权限说明</html:h2></label>
+    <description>
+      本插件只调用 Elsevier 官方 Article Retrieval API。API Key 不等于全文订阅权限；闭源文章仍需要机构订阅、授权 IP 或 Institutional Token。
+    </description>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>关于</html:h2></label>
+    <description>开发者：Ching-Chiang</description>
+    <description>GitHub：https://github.com/Ching-Chiang</description>
+    <description>邮箱：jiang-jc24@mails.tsinghua.edu.cn</description>
+  </groupbox>
+</vbox>

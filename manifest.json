@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Elsevier API Full Text",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Download entitled Elsevier PDFs with the official Article Retrieval API and attach them to Zotero items.",
   "author": "Ching-Chiang <jiang-jc24@mails.tsinghua.edu.cn>",
   "homepage_url": "https://github.com/Ching-Chiang/zotero-elsevier-fulltext",

@@ -34,7 +34,18 @@ assert.equal(
 );
 assert.equal(plugin.isPDFHeader(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d])), true);
 assert.equal(plugin.isPDFHeader(Uint8Array.from([0x7b, 0x22, 0x65, 0x72, 0x72])), false);
+assert.equal(
+  plugin.isLimitedPreviewStatus("WARNING - Response limited to first page because requestor not entitled to resource"),
+  true
+);
+assert.equal(plugin.isLimitedPreviewStatus("OK"), false);
+assert.equal(plugin.isLegacyPreviewTitle("Elsevier Full Text PDF"), true);
+assert.equal(plugin.isLegacyPreviewTitle("Publisher PDF"), false);
 assert.equal(plugin.describeError({ xmlhttp: { status: 403 } }), "没有该全文的机构订阅/API 权限");
+assert.equal(
+  plugin.describeError({ code: "LIMITED_PREVIEW", message: "Elsevier 仅返回第一页预览，当前请求没有全文授权" }),
+  "Elsevier 仅返回第一页预览，当前请求没有全文授权"
+);
 
 plugin.getPref = () => 50;
 assert.equal(plugin.getMaxBatchSize(), 50);

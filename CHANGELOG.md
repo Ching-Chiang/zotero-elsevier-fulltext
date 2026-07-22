@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 - 2026-07-22
+
+- Reject Elsevier first-page preview PDFs returned for requests without full-text entitlement.
+- Inspect `X-ELS-Status` before importing an attachment.
+- Report a clear authorization error instead of attaching the preview as full text.
+- Ignore confirmed single-page attachments created by older plugin versions when checking whether an item already has full text.
+
 ## 0.5.0 - 2026-07-21
 
 - Initial public release.

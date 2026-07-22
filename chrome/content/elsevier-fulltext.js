@@ -172,6 +172,41 @@
         && bytes[4] === 0x2d;
     },
 
+    isLimitedPreviewStatus(status) {
+      const value = String(status || "");
+      return /limited\s+to\s+(?:the\s+)?first\s+page/i.test(value)
+        || /requestor\s+not\s+entitled\s+to\s+resource/i.test(value);
+    },
+
+    isLegacyPreviewTitle(title) {
+      return String(title || "") === "Elsevier Full Text PDF";
+    },
+
+    async getPDFPageCount(attachment) {
+      try {
+        const stats = await Zotero.Fulltext.getPages(attachment.id);
+        const indexedTotal = Number(stats?.total);
+        if (Number.isFinite(indexedTotal) && indexedTotal > 0) {
+          return indexedTotal;
+        }
+
+        const result = await Zotero.PDFWorker.getFullText(attachment.id, 1, true);
+        const workerTotal = Number(result?.totalPages);
+        return Number.isFinite(workerTotal) && workerTotal > 0 ? workerTotal : null;
+      }
+      catch (error) {
+        Zotero.debug(`Elsevier Full Text: cannot determine PDF page count for item ${attachment.id}: ${error.message}`);
+        return null;
+      }
+    },
+
+    async isLegacySinglePagePreview(attachment) {
+      if (!this.isLegacyPreviewTitle(attachment.getField("title"))) {
+        return false;
+      }
+      return await this.getPDFPageCount(attachment) === 1;
+    },
+
     async hasPDFAttachment(item) {
       for (const attachmentID of item.getAttachments()) {
         const attachment = Zotero.Items.get(attachmentID);
@@ -179,10 +214,16 @@
           continue;
         }
         if (attachment.attachmentContentType === "application/pdf") {
+          if (await this.isLegacySinglePagePreview(attachment)) {
+            continue;
+          }
           return true;
         }
         const path = await attachment.getFilePathAsync?.();
         if (path && path.toLowerCase().endsWith(".pdf")) {
+          if (await this.isLegacySinglePagePreview(attachment)) {
+            continue;
+          }
           return true;
         }
       }
@@ -295,6 +336,12 @@
           errorDelayMax: 0,
           anon: true
         });
+        const elsevierStatus = request.getResponseHeader("X-ELS-Status") || "";
+        if (this.isLimitedPreviewStatus(elsevierStatus)) {
+          const error = new Error("Elsevier 仅返回第一页预览，当前请求没有全文授权");
+          error.code = "LIMITED_PREVIEW";
+          throw error;
+        }
         const contentType = String(request.getResponseHeader("Content-Type") || "").toLowerCase();
         const signature = await IOUtils.read(tempPath, { maxBytes: 5 });
         if (!contentType.includes("application/pdf") || !this.isPDFHeader(signature)) {
@@ -332,6 +379,7 @@
       if (status === 403) return "没有该全文的机构订阅/API 权限";
       if (status === 404) return "Elsevier API 中未找到该文献";
       if (status === 429) return "API 调用频率或额度已超限";
+      if (error?.code === "LIMITED_PREVIEW") return error.message;
       if (error?.code === "NOT_PDF") return error.message;
       if (/timed?\s*out|timeout/i.test(error?.message || "")) return "连接 Elsevier API 超时";
       if (/resolve|dns|getaddrinfo/i.test(error?.message || "")) return "无法解析 api.elsevier.com，请检查 DNS";

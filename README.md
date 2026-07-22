@@ -11,6 +11,7 @@
 - 支持 Elsevier API Key 和可选的 Institutional Token。
 - Key 通过请求头发送，不会写入附件 URL。
 - 验证 `Content-Type` 和 `%PDF-` 文件头后再导入附件。
+- 检查 Elsevier `X-ELS-Status`，拒绝把无权限时返回的第一页预览误存为全文。
 - 默认跳过已有 PDF 的条目。
 - 支持多选和串行下载。
 - 单次最大下载数量可设置为 1–100，默认 20。
@@ -57,6 +58,10 @@
 | 403 | 当前机构没有该全文的 API 权限 |
 | 404 | DOI 不属于 Elsevier 或 API 中未收录 |
 | 429 | API 调用频率或额度超限 |
+
+如果 Elsevier 返回 HTTP 200 和 PDF，但响应头包含 `Response limited to first page because requestor not entitled to resource`，插件会删除该临时文件并报告“仅返回第一页预览”，不会附加到 Zotero。此情况需要机构订阅、授权 IP 或 Institutional Token，API Key 本身不能提供全文权限。
+
+`0.5.0` 及更早版本可能已经把第一页预览保存为 `Elsevier Full Text PDF`。`0.5.1` 会通过 Zotero PDF Worker检查这些旧附件的总页数；确认只有1页的旧插件附件不再被视为“已有全文”，但插件不会自动删除它们。用户可在确认后手动移除旧预览附件。
 
 ## 合规说明
 

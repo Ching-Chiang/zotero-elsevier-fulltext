@@ -56,4 +56,31 @@ assert.equal(plugin.getMaxBatchSize(), 1);
 plugin.getPref = () => "invalid";
 assert.equal(plugin.getMaxBatchSize(), 20);
 
-console.log("core tests passed");
+(async () => {
+  const attachments = new Map([
+    [11, { id: 11 }],
+    [12, { id: 12 }]
+  ]);
+  context.Zotero.Items = {
+    get(id) {
+      return attachments.get(id);
+    }
+  };
+  plugin.isLegacySinglePagePreview = async attachment => attachment.id === 11;
+  const previews = await plugin.collectLegacySinglePagePreviews([
+    {
+      isAttachment: () => false,
+      isRegularItem: () => true,
+      getAttachments: () => [11, 12]
+    },
+    {
+      id: 11,
+      isAttachment: () => true
+    }
+  ]);
+  assert.equal(previews.map(attachment => attachment.id).join(","), "11");
+  console.log("core tests passed");
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

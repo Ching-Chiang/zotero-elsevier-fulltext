@@ -4,6 +4,7 @@
   const PLUGIN_ID = "zotero-elsevier-fulltext@ching-chiang.github.io";
   const PREF_PREFIX = "extensions.zotero-elsevier-fulltext";
   const MENU_ID = "elsevier-fulltext-download-menuitem";
+  const CLEANUP_MENU_ID = "elsevier-fulltext-cleanup-menuitem";
   const API_ROOT = "https://api.elsevier.com/content";
   const DEFAULT_MAX_BATCH_SIZE = 20;
   const MAX_ALLOWED_BATCH_SIZE = 100;
@@ -58,14 +59,23 @@
       menuItem.setAttribute("label", "通过 Elsevier API 获取全文");
       menuItem.setAttribute("accesskey", "E");
 
+      const cleanupMenuItem = doc.createXULElement("menuitem");
+      cleanupMenuItem.id = CLEANUP_MENU_ID;
+      cleanupMenuItem.setAttribute("label", "删除 Elsevier 一页错误 PDF");
+
       const updateVisibility = () => {
         const selected = win.ZoteroPane?.getSelectedItems?.() || [];
         const visible = selected.some(item =>
           item?.isRegularItem?.() && Boolean(this.extractDOI(item))
         );
-        separator.hidden = !visible;
+        const cleanupVisible = selected.some(item =>
+          item?.isRegularItem?.() || item?.isAttachment?.()
+        );
+        separator.hidden = !visible && !cleanupVisible;
         menuItem.hidden = !visible;
         menuItem.disabled = this.running;
+        cleanupMenuItem.hidden = !cleanupVisible;
+        cleanupMenuItem.disabled = this.running;
       };
 
       const onCommand = () => {
@@ -75,11 +85,28 @@
         });
       };
 
+      const onCleanupCommand = () => {
+        this.cleanupSelectedPreviews(win).catch(error => {
+          Zotero.logError(error);
+          this.alert(win, "清理 Elsevier 一页错误 PDF", this.describeError(error));
+        });
+      };
+
       itemMenu.addEventListener("popupshowing", updateVisibility);
       menuItem.addEventListener("command", onCommand);
+      cleanupMenuItem.addEventListener("command", onCleanupCommand);
       itemMenu.appendChild(separator);
       itemMenu.appendChild(menuItem);
-      this.windows.set(win, { itemMenu, separator, menuItem, updateVisibility, onCommand });
+      itemMenu.appendChild(cleanupMenuItem);
+      this.windows.set(win, {
+        itemMenu,
+        separator,
+        menuItem,
+        cleanupMenuItem,
+        updateVisibility,
+        onCommand,
+        onCleanupCommand
+      });
     },
 
     removeFromWindow(win) {
@@ -89,8 +116,10 @@
       }
       state.itemMenu.removeEventListener("popupshowing", state.updateVisibility);
       state.menuItem.removeEventListener("command", state.onCommand);
+      state.cleanupMenuItem.removeEventListener("command", state.onCleanupCommand);
       state.separator.remove();
       state.menuItem.remove();
+      state.cleanupMenuItem.remove();
       this.windows.delete(win);
     },
 
@@ -228,6 +257,85 @@
         }
       }
       return false;
+    },
+
+    async collectLegacySinglePagePreviews(selectedItems) {
+      const candidates = new Map();
+      for (const item of selectedItems) {
+        if (item?.isAttachment?.()) {
+          candidates.set(item.id, item);
+          continue;
+        }
+        if (!item?.isRegularItem?.()) {
+          continue;
+        }
+        for (const attachmentID of item.getAttachments()) {
+          const attachment = Zotero.Items.get(attachmentID);
+          if (attachment) {
+            candidates.set(attachment.id, attachment);
+          }
+        }
+      }
+
+      const previews = [];
+      for (const attachment of candidates.values()) {
+        if (await this.isLegacySinglePagePreview(attachment)) {
+          previews.push(attachment);
+        }
+      }
+      return previews;
+    },
+
+    async cleanupSelectedPreviews(win) {
+      if (this.running) {
+        this.alert(win, "清理 Elsevier 一页错误 PDF", "已有插件任务正在运行，请等待当前任务结束。");
+        return;
+      }
+
+      const selected = win.ZoteroPane?.getSelectedItems?.() || [];
+      this.running = true;
+      this.refreshMenuStates();
+      let previews;
+      try {
+        previews = await this.collectLegacySinglePagePreviews(selected);
+      }
+      finally {
+        this.running = false;
+        this.refreshMenuStates();
+      }
+
+      if (!previews.length) {
+        this.alert(
+          win,
+          "清理 Elsevier 一页错误 PDF",
+          "所选范围内没有发现由旧版插件生成、且确认只有一页的 Elsevier PDF。"
+        );
+        return;
+      }
+
+      const confirmed = Services.prompt.confirm(
+        win || null,
+        "清理 Elsevier 一页错误 PDF",
+        `发现 ${previews.length} 个由旧版插件生成的一页 PDF。是否将它们移到 Zotero 回收站？\n\n此操作不会删除其他标题的 PDF，也不会永久清空文件。`
+      );
+      if (!confirmed) {
+        return;
+      }
+
+      this.running = true;
+      this.refreshMenuStates();
+      try {
+        await Zotero.Items.trashTx(previews.map(attachment => attachment.id));
+      }
+      finally {
+        this.running = false;
+        this.refreshMenuStates();
+      }
+      this.alert(
+        win,
+        "清理 Elsevier 一页错误 PDF",
+        `已将 ${previews.length} 个一页错误 PDF 移到 Zotero 回收站。`
+      );
     },
 
     async downloadSelected(win) {
@@ -389,6 +497,7 @@
     refreshMenuStates() {
       for (const state of this.windows.values()) {
         state.menuItem.disabled = this.running;
+        state.cleanupMenuItem.disabled = this.running;
       }
     },
 

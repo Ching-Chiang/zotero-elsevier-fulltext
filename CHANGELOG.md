@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 - 2026-07-23
+
+- Add a context-menu command to find legacy one-page Elsevier preview attachments in the selected items.
+- Require confirmation and move matched attachments to the Zotero trash instead of permanently erasing them.
+- Limit cleanup to attachments titled `Elsevier Full Text PDF` whose page count is confirmed as one.
+
 ## 0.5.1 - 2026-07-22
 
 - Reject Elsevier first-page preview PDFs returned for requests without full-text entitlement.
